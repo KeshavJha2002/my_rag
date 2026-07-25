@@ -16,6 +16,7 @@
     "test": "npm run test --workspaces",
     "lint": "npm run lint --workspaces --if-present",
     "db:migrate": "npm run build --workspace=@platform/config && npm run build --workspace=@platform/database && npm run migrate --workspace=@platform/database",
+    "db:exercise": "npm run build --workspace=@platform/config && npm run build --workspace=@platform/database && npm run exercise:pg --workspace=@platform/database",
     "dev:registry": "npm run dev --workspace=@platform/registry-api"
   },
   "devDependencies": {

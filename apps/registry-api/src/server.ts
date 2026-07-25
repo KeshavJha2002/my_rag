@@ -1,10 +1,25 @@
 import { buildApp } from "./app.js";
 import { loadConfig } from "@platform/config";
 import { Database } from "@platform/database";
+import { S3Client } from "@aws-sdk/client-s3";
+import { S3ObjectStore } from "@platform/object-store/s3";
 
 const config = loadConfig();
 const database = new Database({
   connectionString: config.databaseUrl,
+});
+const s3Client = new S3Client({
+  endpoint: config.objectStore.endpoint,
+  region: config.objectStore.region,
+  forcePathStyle: config.objectStore.forcePathStyle,
+  credentials: {
+    accessKeyId: config.objectStore.accessKeyId,
+    secretAccessKey: config.objectStore.secretAccessKey,
+  },
+});
+const objectStore = new S3ObjectStore({
+  client: s3Client,
+  healthCheckBucket: config.objectStore.healthBucket,
 });
 
 let shuttingDown = false;
@@ -15,6 +30,8 @@ const app = buildApp({
   readinessTimeoutMS: config.readinessTimeoutMS,
   dependencies: {
     database,
+    registryDatabase: database,
+    objectStore,
   },
 });
 

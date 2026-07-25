@@ -8,6 +8,12 @@ export type ObjectMetadata = {
   lastModified: Date | undefined;
 };
 
+export class ObjectNotFoundError extends Error {
+  constructor(input: { bucket: string; key: string }) {
+    super(`Object not found: ${input.bucket}/${input.key}`);
+  }
+}
+
 export interface ObjectStore {
   headObject(input: {
     bucket: string;

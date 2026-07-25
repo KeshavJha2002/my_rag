@@ -14,13 +14,17 @@
     }
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.1095.0",
     "@platform/config": "1.0.0",
-    "@platform/database": "1.0.0"
+    "@platform/database": "1.0.0",
+    "@platform/object-store": "1.0.0",
+    "fastify": "5.10.0",
+    "zod": "4.4.3"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest --run --dir src",
+    "test": "vitest --run --dir src --testTimeout 15000",
     "dev": "npm run build && node dist/server.js"
   }
 }

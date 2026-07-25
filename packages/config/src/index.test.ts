@@ -10,6 +10,14 @@ describe("loadConfig", () => {
       shutdownTimeoutMS: 10_000,
       readinessTimeoutMS: 500,
       databaseUrl: "postgres://rag_user:local_password@localhost:5432/rag_platform",
+      objectStore: {
+        endpoint: "http://localhost:8333",
+        region: "us-east-1",
+        accessKeyId: "local_access_key",
+        secretAccessKey: "local_secret_key",
+        healthBucket: "documents",
+        forcePathStyle: true,
+      },
     });
   });
 
@@ -19,11 +27,15 @@ describe("loadConfig", () => {
         PORT: "4000",
         SHUTDOWN_TIMEOUT_MS: "2500",
         READINESS_TIMEOUT_MS: "250",
+        OBJECT_STORE_FORCE_PATH_STYLE: "false",
       })
     ).toMatchObject({
       port: 4000,
       shutdownTimeoutMS: 2500,
       readinessTimeoutMS: 250,
+      objectStore: {
+        forcePathStyle: false,
+      },
     });
   });
 

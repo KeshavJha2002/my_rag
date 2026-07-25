@@ -1,12 +1,16 @@
 import Fastify, { type FastifyServerOptions, type FastifyInstance } from 'fastify'
+import type { ObjectStore } from '@platform/object-store'
 import { registerHealthRoutes, type HealthCheck } from './routes/health.js'
 import { registerDocumentRoutes } from './routes/document.js'
+import type { RegistryDatabase } from './services/register-document.js'
 
 export type BuildAppOptions = FastifyServerOptions & {
   shuttingDown?: () => boolean;
   logLevel?: "fatal" | "error" | "warn" | "info" | "debug" | "trace" | "silent";
   dependencies?: {
     database?: HealthCheck;
+    registryDatabase?: RegistryDatabase;
+    objectStore?: ObjectStore;
   };
   readinessTimeoutMS?: number;
 };
@@ -46,9 +50,13 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   };
 
   app.register(registerHealthRoutes, healthRouteOptions);
-  app.register(registerDocumentRoutes, {
-    prefix: '/v1/documents'
-  })
+  const documentRouteOptions = {
+    prefix: '/v1/documents',
+    ...(dependencies?.registryDatabase !== undefined ? { database: dependencies.registryDatabase } : {}),
+    ...(dependencies?.objectStore !== undefined ? { objectStore: dependencies.objectStore } : {}),
+  };
+
+  app.register(registerDocumentRoutes, documentRouteOptions)
 
   return app;
 };

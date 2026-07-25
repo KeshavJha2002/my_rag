@@ -24,6 +24,7 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest --run --dir src",
-    "migrate": "node dist/migrate.js ../../migrations"
+    "migrate": "node dist/migrate.js ../../migrations",
+    "exercise:pg": "node dist/node-postgres-exercise.js"
   }
 }

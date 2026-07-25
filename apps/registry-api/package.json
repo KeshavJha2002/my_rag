@@ -1,0 +1,26 @@
+{
+  "name": "@platform/registry-api",
+  "version": "1.0.0",
+  "description": "",
+  "license": "ISC",
+  "author": "",
+  "type": "module",
+  "main": "./dist/server.js",
+  "types": "./dist/server.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/app.d.ts",
+      "import": "./dist/app.js"
+    }
+  },
+  "dependencies": {
+    "@platform/config": "1.0.0",
+    "@platform/database": "1.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest --run --dir src",
+    "dev": "npm run build && node dist/server.js"
+  }
+}

@@ -1,14 +1,19 @@
 import {
+  GetObjectCommand,
   HeadBucketCommand,
   HeadObjectCommand,
   NotFound,
   S3ServiceException,
+  type GetObjectCommandOutput,
   type HeadObjectCommandOutput,
 } from "@aws-sdk/client-s3";
+import type { Readable } from "node:stream";
 import { ObjectNotFoundError, type ObjectMetadata, type ObjectStore } from "./types.js";
 
 export type S3CommandSender = {
-  send(command: HeadObjectCommand | HeadBucketCommand): Promise<HeadObjectCommandOutput | unknown>;
+  send(
+    command: HeadObjectCommand | HeadBucketCommand | GetObjectCommand
+  ): Promise<HeadObjectCommandOutput | GetObjectCommandOutput | unknown>;
 };
 
 export type S3ObjectStoreOptions = {
@@ -34,6 +39,10 @@ function isNotFoundError(error: unknown): boolean {
   }
 
   return false;
+}
+
+function isReadableStream(value: unknown): value is Readable {
+  return typeof (value as { pipe?: unknown } | undefined)?.pipe === "function";
 }
 
 export class S3ObjectStore implements ObjectStore {
@@ -65,6 +74,31 @@ export class S3ObjectStore implements ObjectStore {
         versionId: headOutput.VersionId,
         lastModified: headOutput.LastModified,
       };
+    } catch (error) {
+      if (isNotFoundError(error)) {
+        throw new ObjectNotFoundError(input);
+      }
+
+      throw error;
+    }
+  }
+
+  async getObjectStream(input: { bucket: string; key: string }): Promise<Readable> {
+    try {
+      const output = await this.client.send(
+        new GetObjectCommand({
+          Bucket: input.bucket,
+          Key: input.key,
+        })
+      );
+
+      const body = (output as GetObjectCommandOutput).Body;
+
+      if (!isReadableStream(body)) {
+        throw new Error("S3 object body was not a Node.js readable stream");
+      }
+
+      return body;
     } catch (error) {
       if (isNotFoundError(error)) {
         throw new ObjectNotFoundError(input);

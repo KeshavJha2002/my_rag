@@ -18,6 +18,9 @@ const EnvironmentSchema = z.object({
     .enum(["true", "false"])
     .default("true")
     .transform((value) => value === "true"),
+  REGISTRY_API_KEY: z.string().min(16).default("local_registry_api_key"),
+  REGISTRY_TENANT_ID: z.uuid().default("55555555-5555-4555-8555-555555555555"),
+  REGISTRY_ACTOR_ID: z.uuid().default("66666666-6666-4666-8666-666666666666"),
 });
 
 export type AppConfig = {
@@ -34,6 +37,11 @@ export type AppConfig = {
     secretAccessKey: string;
     healthBucket: string;
     forcePathStyle: boolean;
+  };
+  registryAuth: {
+    apiKey: string;
+    tenantId: string;
+    actorId: string;
   };
 };
 
@@ -54,6 +62,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       secretAccessKey: parsed.OBJECT_STORE_SECRET_ACCESS_KEY,
       healthBucket: parsed.OBJECT_STORE_HEALTH_BUCKET,
       forcePathStyle: parsed.OBJECT_STORE_FORCE_PATH_STYLE,
+    },
+    registryAuth: {
+      apiKey: parsed.REGISTRY_API_KEY,
+      tenantId: parsed.REGISTRY_TENANT_ID,
+      actorId: parsed.REGISTRY_ACTOR_ID,
     },
   };
 }

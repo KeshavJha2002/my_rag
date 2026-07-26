@@ -15,6 +15,10 @@
     "./migrations": {
       "types": "./src/migrations.ts",
       "import": "./dist/migrations.js"
+    },
+    "./job-queue": {
+      "types": "./src/job-queue.ts",
+      "import": "./dist/job-queue.js"
     }
   },
   "dependencies": {

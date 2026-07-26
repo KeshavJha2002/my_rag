@@ -1,0 +1,29 @@
+{
+  "name": "@platform/ingestion-worker",
+  "version": "1.0.0",
+  "description": "",
+  "license": "ISC",
+  "author": "",
+  "type": "module",
+  "main": "./dist/worker.js",
+  "types": "./dist/worker.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/worker.ts",
+      "import": "./dist/worker.js"
+    }
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "3.1095.0",
+    "@platform/config": "1.0.0",
+    "@platform/database": "1.0.0",
+    "@platform/object-store": "1.0.0",
+    "@platform/pdf": "1.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "run:once": "npm run build && node dist/run-once.js",
+    "test": "npm run build --workspace=@platform/database && vitest --run --dir src"
+  }
+}

@@ -1,15 +1,19 @@
 import { describe, expect, test } from "vitest";
+import { Readable } from "node:stream";
 import { ObjectNotFoundError, type ObjectStore } from "@platform/object-store";
 import { buildApp } from "../app.js";
+import { AuthenticationError, type Authenticator } from "../auth/api-key.js";
 import type { RegistryDatabase, RegistryTransactionClient } from "../services/register-document.js";
 
 const validBody = {
-  tenantId: "11111111-1111-4111-8111-111111111111",
   logicalName: "security-handbook",
   classification: "internal",
   bucket: "documents",
   objectKey: "security-handbook.pdf",
-  createdBy: "22222222-2222-4222-8222-222222222222",
+};
+
+const authHeader = {
+  authorization: "Bearer local_registry_api_key",
 };
 
 function buildObjectStore(contentType = "application/pdf"): ObjectStore {
@@ -23,6 +27,7 @@ function buildObjectStore(contentType = "application/pdf"): ObjectStore {
       versionId: "version-1",
       lastModified: undefined,
     }),
+    getObjectStream: async () => Readable.from([]),
     checkHealth: async () => {},
   };
 }
@@ -61,6 +66,26 @@ function buildDatabase(): RegistryDatabase & { checkHealth(): Promise<void> } {
   };
 }
 
+function buildAuthenticator(): Authenticator {
+  return {
+    authenticate: async () => ({
+      tenantId: "11111111-1111-4111-8111-111111111111",
+      actorId: "22222222-2222-4222-8222-222222222222",
+    }),
+  };
+}
+
+function buildDependencies(input?: {
+  objectStore?: ObjectStore;
+  authenticator?: Authenticator;
+}) {
+  return {
+    registryDatabase: buildDatabase(),
+    objectStore: input?.objectStore ?? buildObjectStore(),
+    authenticator: input?.authenticator ?? buildAuthenticator(),
+  };
+}
+
 describe("document routes", () => {
   test("returns unavailable when registration dependencies are missing", async () => {
     const app = buildApp({ logger: false });
@@ -69,6 +94,7 @@ describe("document routes", () => {
       const response = await app.inject({
         method: "POST",
         url: "/v1/documents",
+        headers: authHeader,
         payload: validBody,
       });
 
@@ -82,19 +108,17 @@ describe("document routes", () => {
   test("validates request bodies", async () => {
     const app = buildApp({
       logger: false,
-      dependencies: {
-        registryDatabase: buildDatabase(),
-        objectStore: buildObjectStore(),
-      },
+      dependencies: buildDependencies(),
     });
 
     try {
       const response = await app.inject({
         method: "POST",
         url: "/v1/documents",
+        headers: authHeader,
         payload: {
           ...validBody,
-          tenantId: "not-a-uuid",
+          classification: "secret",
         },
       });
 
@@ -105,19 +129,43 @@ describe("document routes", () => {
     }
   });
 
-  test("registers an existing PDF object", async () => {
+  test("rejects missing credentials", async () => {
     const app = buildApp({
       logger: false,
-      dependencies: {
-        registryDatabase: buildDatabase(),
-        objectStore: buildObjectStore(),
-      },
+      dependencies: buildDependencies({
+        authenticator: {
+          authenticate: async () => {
+            throw new AuthenticationError();
+          },
+        },
+      }),
     });
 
     try {
       const response = await app.inject({
         method: "POST",
         url: "/v1/documents",
+        payload: validBody,
+      });
+
+      expect(response.statusCode).toBe(401);
+      expect(response.json()).toMatchObject({ error: "unauthorized" });
+    } finally {
+      await app.close();
+    }
+  });
+
+  test("registers an existing PDF object", async () => {
+    const app = buildApp({
+      logger: false,
+      dependencies: buildDependencies(),
+    });
+
+    try {
+      const response = await app.inject({
+        method: "POST",
+        url: "/v1/documents",
+        headers: authHeader,
         payload: validBody,
       });
 
@@ -137,16 +185,16 @@ describe("document routes", () => {
   test("rejects non-PDF objects", async () => {
     const app = buildApp({
       logger: false,
-      dependencies: {
-        registryDatabase: buildDatabase(),
+      dependencies: buildDependencies({
         objectStore: buildObjectStore("text/plain"),
-      },
+      }),
     });
 
     try {
       const response = await app.inject({
         method: "POST",
         url: "/v1/documents",
+        headers: authHeader,
         payload: validBody,
       });
 
@@ -160,8 +208,7 @@ describe("document routes", () => {
   test("returns not found when the object store cannot find the object", async () => {
     const app = buildApp({
       logger: false,
-      dependencies: {
-        registryDatabase: buildDatabase(),
+      dependencies: buildDependencies({
         objectStore: {
           headObject: async () => {
             throw new ObjectNotFoundError({
@@ -169,15 +216,17 @@ describe("document routes", () => {
               key: validBody.objectKey,
             });
           },
+          getObjectStream: async () => Readable.from([]),
           checkHealth: async () => {},
         },
-      },
+      }),
     });
 
     try {
       const response = await app.inject({
         method: "POST",
         url: "/v1/documents",
+        headers: authHeader,
         payload: validBody,
       });
 

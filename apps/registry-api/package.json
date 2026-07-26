@@ -25,6 +25,7 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest --run --dir src --testTimeout 15000",
-    "dev": "npm run build && node dist/server.js"
+    "dev": "npm run build && node dist/server.js",
+    "check:register-document": "node dist/document-registration-check.js"
   }
 }

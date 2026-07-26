@@ -1,4 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
+import { Readable } from "node:stream";
 import type { ObjectStore } from "@platform/object-store";
 import {
   DocumentAlreadyExistsError,
@@ -29,6 +30,7 @@ function buildObjectStore(contentType = "application/pdf"): ObjectStore {
       versionId: "version-1",
       lastModified: new Date("2026-07-25T00:00:00.000Z"),
     })),
+    getObjectStream: vi.fn(async () => Readable.from([])),
     checkHealth: vi.fn(async () => {}),
   };
 }

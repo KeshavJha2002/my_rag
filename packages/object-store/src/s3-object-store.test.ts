@@ -1,11 +1,12 @@
-import { HeadBucketCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
+import { GetObjectCommand, HeadBucketCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
+import { Readable } from "node:stream";
 import { describe, expect, test, vi } from "vitest";
 import { ObjectNotFoundError } from "./types.js";
 import { S3ObjectStore } from "./s3-object-store.js";
 
 function buildSender() {
   return {
-    send: vi.fn(async (_command: HeadBucketCommand | HeadObjectCommand): Promise<unknown> => ({})),
+    send: vi.fn(async (_command: GetObjectCommand | HeadBucketCommand | HeadObjectCommand): Promise<unknown> => ({})),
   };
 }
 
@@ -54,6 +55,43 @@ describe("S3ObjectStore", () => {
 
     await expect(
       store.headObject({
+        bucket: "documents",
+        key: "missing.pdf",
+      })
+    ).rejects.toBeInstanceOf(ObjectNotFoundError);
+  });
+
+  test("returns a readable stream for object body reads", async () => {
+    const sender = buildSender();
+    const body = Readable.from([Buffer.from("pdf bytes")]);
+    sender.send.mockResolvedValueOnce({ Body: body });
+    const store = new S3ObjectStore({
+      client: sender,
+      healthCheckBucket: "documents",
+    });
+
+    await expect(
+      store.getObjectStream({
+        bucket: "documents",
+        key: "handbook.pdf",
+      })
+    ).resolves.toBe(body);
+
+    expect(sender.send).toHaveBeenCalledWith(expect.any(GetObjectCommand));
+  });
+
+  test("maps get object not found errors to ObjectNotFoundError", async () => {
+    const sender = buildSender();
+    const error = new Error("missing");
+    error.name = "NoSuchKey";
+    sender.send.mockRejectedValueOnce(error);
+    const store = new S3ObjectStore({
+      client: sender,
+      healthCheckBucket: "documents",
+    });
+
+    await expect(
+      store.getObjectStream({
         bucket: "documents",
         key: "missing.pdf",
       })

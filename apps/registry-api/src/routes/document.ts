@@ -2,6 +2,10 @@ import type { FastifyPluginAsync } from 'fastify'
 import { ObjectNotFoundError, type ObjectStore } from '@platform/object-store'
 import { z } from 'zod'
 import {
+  AuthenticationError,
+  type Authenticator,
+} from '../auth/api-key.js'
+import {
   classifications,
   DocumentAlreadyExistsError,
   ObjectNotPdfError,
@@ -10,22 +14,21 @@ import {
 } from '../services/register-document.js'
 
 const RegisterDocumentBodySchema = z.object({
-  tenantId: z.uuid(),
   logicalName: z.string().trim().min(1).max(512),
   classification: z.enum(classifications),
   bucket: z.string().trim().min(1).max(255),
   objectKey: z.string().trim().min(1).max(1024),
-  createdBy: z.uuid(),
 });
 
 export type DocumentRouteOptions = {
   database?: RegistryDatabase;
   objectStore?: ObjectStore;
+  authenticator?: Authenticator;
 };
 
 export const registerDocumentRoutes: FastifyPluginAsync<DocumentRouteOptions> = async (app, options) => {
   app.post('/', async (request, reply) => {
-    if (options.database === undefined || options.objectStore === undefined) {
+    if (options.database === undefined || options.objectStore === undefined || options.authenticator === undefined) {
       return reply.code(503).send({
         error: "service_unavailable",
         message: "Document registration dependencies are not configured",
@@ -42,10 +45,15 @@ export const registerDocumentRoutes: FastifyPluginAsync<DocumentRouteOptions> = 
     }
 
     try {
+      const authContext = await options.authenticator.authenticate(request);
       const result = await registerDocument({
         database: options.database,
         objectStore: options.objectStore,
-        document: parsedBody.data,
+        document: {
+          ...parsedBody.data,
+          tenantId: authContext.tenantId,
+          createdBy: authContext.actorId,
+        },
       });
 
       return reply.code(201).send({
@@ -53,6 +61,13 @@ export const registerDocumentRoutes: FastifyPluginAsync<DocumentRouteOptions> = 
         ...result,
       });
     } catch (error) {
+      if (error instanceof AuthenticationError) {
+        return reply.code(401).send({
+          error: "unauthorized",
+          message: "Missing or invalid credentials",
+        });
+      }
+
       if (error instanceof DocumentAlreadyExistsError) {
         return reply.code(409).send({
           error: "document_already_exists",

@@ -1,3 +1,5 @@
+import type { Readable } from "node:stream";
+
 export type ObjectMetadata = {
   bucket: string;
   key: string;
@@ -19,6 +21,11 @@ export interface ObjectStore {
     bucket: string;
     key: string;
   }): Promise<ObjectMetadata>;
+
+  getObjectStream(input: {
+    bucket: string;
+    key: string;
+  }): Promise<Readable>;
 
   checkHealth(): Promise<void>;
 }

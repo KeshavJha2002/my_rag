@@ -3,6 +3,7 @@ import { loadConfig } from "@platform/config";
 import { Database } from "@platform/database";
 import { S3Client } from "@aws-sdk/client-s3";
 import { S3ObjectStore } from "@platform/object-store/s3";
+import { ApiKeyAuthenticator } from "./auth/api-key.js";
 
 const config = loadConfig();
 const database = new Database({
@@ -21,6 +22,7 @@ const objectStore = new S3ObjectStore({
   client: s3Client,
   healthCheckBucket: config.objectStore.healthBucket,
 });
+const authenticator = new ApiKeyAuthenticator(config.registryAuth);
 
 let shuttingDown = false;
 
@@ -32,6 +34,7 @@ const app = buildApp({
     database,
     registryDatabase: database,
     objectStore,
+    authenticator,
   },
 });
 

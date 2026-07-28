@@ -1,4 +1,4 @@
-# Enterprise RAG Platform
+# Pre-LLM RAG Platform
 
 This repository is a TypeScript/npm-workspaces monorepo for building the pre-LLM layers of an enterprise document intelligence and RAG platform from first principles.
 

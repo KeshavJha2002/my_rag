@@ -2,18 +2,21 @@ import {
   GetObjectCommand,
   HeadBucketCommand,
   HeadObjectCommand,
+  ListObjectsV2Command,
   NotFound,
   S3ServiceException,
   type GetObjectCommandOutput,
   type HeadObjectCommandOutput,
+  type ListObjectsV2CommandInput,
+  type ListObjectsV2CommandOutput,
 } from "@aws-sdk/client-s3";
 import type { Readable } from "node:stream";
-import { ObjectNotFoundError, type ObjectMetadata, type ObjectStore } from "./types.js";
+import { ObjectNotFoundError, type ListObjectsResult, type ObjectMetadata, type ObjectStore } from "./types.js";
 
 export type S3CommandSender = {
   send(
-    command: HeadObjectCommand | HeadBucketCommand | GetObjectCommand
-  ): Promise<HeadObjectCommandOutput | GetObjectCommandOutput | unknown>;
+    command: HeadObjectCommand | HeadBucketCommand | GetObjectCommand | ListObjectsV2Command
+  ): Promise<HeadObjectCommandOutput | GetObjectCommandOutput | ListObjectsV2CommandOutput | unknown>;
 };
 
 export type S3ObjectStoreOptions = {
@@ -106,6 +109,36 @@ export class S3ObjectStore implements ObjectStore {
 
       throw error;
     }
+  }
+
+  async listObjects(input: {
+    bucket: string;
+    prefix?: string;
+    cursor?: string;
+    maxKeys?: number;
+  }): Promise<ListObjectsResult> {
+    const commandInput: ListObjectsV2CommandInput = {
+      Bucket: input.bucket,
+      ...(input.prefix !== undefined ? { Prefix: input.prefix } : {}),
+      ...(input.cursor !== undefined ? { ContinuationToken: input.cursor } : {}),
+      ...(input.maxKeys !== undefined ? { MaxKeys: input.maxKeys } : {}),
+    };
+    const output = (await this.client.send(
+      new ListObjectsV2Command(commandInput)
+    )) as ListObjectsV2CommandOutput;
+
+    return {
+      objects: (output.Contents ?? [])
+        .filter((object) => object.Key !== undefined)
+        .map((object) => ({
+          bucket: input.bucket,
+          key: object.Key as string,
+          contentLength: object.Size ?? 0,
+          etag: object.ETag,
+          lastModified: object.LastModified,
+        })),
+      nextCursor: output.NextContinuationToken,
+    };
   }
 
   async checkHealth(): Promise<void> {

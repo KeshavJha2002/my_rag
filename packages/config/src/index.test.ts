@@ -9,6 +9,7 @@ describe("loadConfig", () => {
       logLevel: "info",
       shutdownTimeoutMS: 10_000,
       readinessTimeoutMS: 500,
+      ingestionPollIntervalMS: 1_000,
       databaseUrl: "postgres://rag_user:local_password@localhost:5432/rag_platform",
       objectStore: {
         endpoint: "http://localhost:8333",
@@ -32,12 +33,14 @@ describe("loadConfig", () => {
         PORT: "4000",
         SHUTDOWN_TIMEOUT_MS: "2500",
         READINESS_TIMEOUT_MS: "250",
+        INGESTION_POLL_INTERVAL_MS: "125",
         OBJECT_STORE_FORCE_PATH_STYLE: "false",
       })
     ).toMatchObject({
       port: 4000,
       shutdownTimeoutMS: 2500,
       readinessTimeoutMS: 250,
+      ingestionPollIntervalMS: 125,
       objectStore: {
         forcePathStyle: false,
       },

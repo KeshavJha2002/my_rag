@@ -104,6 +104,20 @@ export function buildExtractPdfHandler(options: ExtractPdfHandlerOptions) {
         `,
         [documentVersion.id, parsedDocument.parserVersion]
       );
+
+      await client.query(
+        `
+          INSERT INTO ingestion_jobs (
+            document_version_id,
+            job_type,
+            status,
+            idempotency_key
+          )
+          VALUES ($1, 'chunk_document', 'pending', $2)
+          ON CONFLICT (idempotency_key) DO NOTHING
+        `,
+        [documentVersion.id, `chunk_document:${documentVersion.id}:${parsedDocument.parserVersion}`]
+      );
     });
   };
 }

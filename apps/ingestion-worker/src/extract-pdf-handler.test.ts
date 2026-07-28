@@ -69,6 +69,9 @@ function fakeObjectStore(): ObjectStore {
     async getObjectStream() {
       return Readable.from([Buffer.from("pdf bytes")]);
     },
+    async listObjects() {
+      return { objects: [], nextCursor: undefined };
+    },
     async checkHealth() {},
   };
 }
@@ -107,6 +110,11 @@ describe("buildExtractPdfHandler", () => {
     expect(database.transactionClient.calls[3]?.values).toStrictEqual([
       "document-version-id",
       "test-parser@1",
+    ]);
+    expect(database.transactionClient.calls[4]?.text).toContain("INSERT INTO ingestion_jobs");
+    expect(database.transactionClient.calls[4]?.values).toStrictEqual([
+      "document-version-id",
+      "chunk_document:document-version-id:test-parser@1",
     ]);
   });
 

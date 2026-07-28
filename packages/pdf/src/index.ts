@@ -33,9 +33,10 @@ export class PdfJsParser implements PdfParser {
 
   async parse(input: { data: Uint8Array }): Promise<ParsedPdfDocument> {
     try {
+      const data = new Uint8Array(input.data);
       const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
       const loadingTask = pdfjs.getDocument({
-        data: input.data,
+        data,
         disableFontFace: true,
         useSystemFonts: true,
       });

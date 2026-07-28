@@ -31,6 +31,7 @@ function buildObjectStore(contentType = "application/pdf"): ObjectStore {
       lastModified: new Date("2026-07-25T00:00:00.000Z"),
     })),
     getObjectStream: vi.fn(async () => Readable.from([])),
+    listObjects: vi.fn(async () => ({ objects: [], nextCursor: undefined })),
     checkHealth: vi.fn(async () => {}),
   };
 }
@@ -103,9 +104,10 @@ describe("registerDocument", () => {
     expect(events).toStrictEqual(["headObject", "transaction"]);
   });
 
-  test("creates document metadata, version, ingestion job, and audit event", async () => {
+  test("creates document metadata, version, ACL grant, ingestion job, and audit event", async () => {
+    const database = new FakeDatabase();
     const result = await registerDocument({
-      database: new FakeDatabase(),
+      database,
       objectStore: buildObjectStore(),
       document: validDocument,
     });
@@ -116,6 +118,9 @@ describe("registerDocument", () => {
       ingestionJobId: "ingestion-job-id",
       auditEventId: "audit-event-id",
     });
+    expect(database.client.statements.some((statement) => statement.includes("INSERT INTO document_acl_entries"))).toBe(
+      true
+    );
   });
 
   test("rejects non-PDF objects before opening a transaction", async () => {

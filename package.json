@@ -18,6 +18,7 @@
     "db:migrate": "npm run build --workspace=@platform/config && npm run build --workspace=@platform/database && npm run migrate --workspace=@platform/database",
     "db:exercise": "npm run build --workspace=@platform/config && npm run build --workspace=@platform/database && npm run exercise:pg --workspace=@platform/database",
     "e2e:register-document": "npm run build --workspaces && npm run check:register-document --workspace=@platform/registry-api",
+    "e2e:ingestion-pipeline": "npm run build --workspaces && npm run check:pipeline --workspace=@platform/ingestion-worker",
     "dev:registry": "npm run dev --workspace=@platform/registry-api"
   },
   "devDependencies": {

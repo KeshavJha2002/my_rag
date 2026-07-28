@@ -135,6 +135,15 @@ export async function registerDocument(input: {
       [documentVersion.id, document.id]
     );
 
+    await client.query(
+      `
+        INSERT INTO document_acl_entries (tenant_id, document_id, subject_id)
+        VALUES ($1, $2, $3)
+        ON CONFLICT (document_id, subject_id) DO NOTHING
+      `,
+      [input.document.tenantId, document.id, input.document.createdBy]
+    );
+
     const ingestionJob = requireRow(
       (
         await client.query<IdRow>(

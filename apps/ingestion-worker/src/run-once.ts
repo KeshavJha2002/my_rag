@@ -1,8 +1,12 @@
 import { S3Client } from "@aws-sdk/client-s3";
+import { DeterministicTextChunker } from "@platform/chunking";
 import { loadConfig } from "@platform/config";
 import { Database } from "@platform/database";
+import { DeterministicEmbeddingModel } from "@platform/embeddings";
 import { S3ObjectStore } from "@platform/object-store/s3";
 import { PdfJsParser } from "@platform/pdf";
+import { buildChunkDocumentHandler } from "./chunk-document-handler.js";
+import { buildEmbedChunksHandler } from "./embed-chunks-handler.js";
 import { buildExtractPdfHandler } from "./extract-pdf-handler.js";
 import { IngestionWorker } from "./worker.js";
 
@@ -24,15 +28,48 @@ const objectStore = new S3ObjectStore({
   healthCheckBucket: config.objectStore.healthBucket,
 });
 const pdfParser = new PdfJsParser();
+const chunker = new DeterministicTextChunker({
+  maxChars: 1_200,
+  overlapChars: 200,
+});
+const embeddingModel = new DeterministicEmbeddingModel({
+  dimensions: 8,
+});
+const extractPdfHandler = buildExtractPdfHandler({
+  database,
+  objectStore,
+  pdfParser,
+});
+const chunkDocumentHandler = buildChunkDocumentHandler({
+  database,
+  chunker,
+});
+const embedChunksHandler = buildEmbedChunksHandler({
+  database,
+  embeddingModel,
+});
 const worker = new IngestionWorker({
   database,
-  workerId: `extract-pdf-${process.pid}`,
-  jobTypes: ["extract_pdf"],
-  handler: buildExtractPdfHandler({
-    database,
-    objectStore,
-    pdfParser,
-  }),
+  workerId: `ingestion-once-${process.pid}`,
+  jobTypes: ["extract_pdf", "chunk_document", "embed_chunks"],
+  handler: async (job) => {
+    if (job.job_type === "extract_pdf") {
+      await extractPdfHandler(job);
+      return;
+    }
+
+    if (job.job_type === "chunk_document") {
+      await chunkDocumentHandler(job);
+      return;
+    }
+
+    if (job.job_type === "embed_chunks") {
+      await embedChunksHandler(job);
+      return;
+    }
+
+    throw new Error(`Unsupported one-shot ingestion job type: ${job.job_type}`);
+  },
   maxAttempts: 3,
   backoffSeconds: 30,
 });

@@ -1,6 +1,8 @@
 import { buildApp } from "./app.js";
 import { loadConfig } from "@platform/config";
 import { Database } from "@platform/database";
+import { DeterministicEmbeddingModel } from "@platform/embeddings";
+import { DeterministicGenerationModel } from "@platform/generation";
 import { S3Client } from "@aws-sdk/client-s3";
 import { S3ObjectStore } from "@platform/object-store/s3";
 import { ApiKeyAuthenticator } from "./auth/api-key.js";
@@ -23,6 +25,10 @@ const objectStore = new S3ObjectStore({
   healthCheckBucket: config.objectStore.healthBucket,
 });
 const authenticator = new ApiKeyAuthenticator(config.registryAuth);
+const embeddingModel = new DeterministicEmbeddingModel({
+  dimensions: 8,
+});
+const generationModel = new DeterministicGenerationModel();
 
 let shuttingDown = false;
 
@@ -33,8 +39,11 @@ const app = buildApp({
   dependencies: {
     database,
     registryDatabase: database,
+    retrievalDatabase: database,
     objectStore,
     authenticator,
+    embeddingModel,
+    generationModel,
   },
 });
 

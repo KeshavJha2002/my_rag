@@ -28,6 +28,7 @@ function buildObjectStore(contentType = "application/pdf"): ObjectStore {
       lastModified: undefined,
     }),
     getObjectStream: async () => Readable.from([]),
+    listObjects: async () => ({ objects: [], nextCursor: undefined }),
     checkHealth: async () => {},
   };
 }
@@ -217,6 +218,7 @@ describe("document routes", () => {
             });
           },
           getObjectStream: async () => Readable.from([]),
+          listObjects: async () => ({ objects: [], nextCursor: undefined }),
           checkHealth: async () => {},
         },
       }),

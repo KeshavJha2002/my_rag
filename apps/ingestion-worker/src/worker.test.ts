@@ -108,4 +108,55 @@ describe("IngestionWorker", () => {
     expect(database.client.calls[1]?.text).toContain("last_error_code = $5");
     expect(database.client.calls[1]?.values).toContain("parse failed");
   });
+
+  test("polls again after idle results until stopped", async () => {
+    let stop = false;
+    const sleep = vi.fn(async () => {
+      stop = true;
+    });
+    const worker = new IngestionWorker({
+      database: new FakeDatabase([[]]),
+      workerId: "worker-1",
+      jobTypes: ["extract_pdf"],
+      handler: vi.fn(async () => {}),
+      maxAttempts: 3,
+      backoffSeconds: 30,
+    });
+
+    await expect(
+      worker.runUntilStopped({
+        pollIntervalMs: 25,
+        shouldStop: () => stop,
+        sleep,
+      })
+    ).resolves.toStrictEqual({ iterations: 1 });
+
+    expect(sleep).toHaveBeenCalledWith(25);
+  });
+
+  test("does not sleep after non-idle results", async () => {
+    let resultCount = 0;
+    const sleep = vi.fn(async () => {});
+    const worker = new IngestionWorker({
+      database: new FakeDatabase([[fakeJob()], [fakeJob({ status: "completed" })]]),
+      workerId: "worker-1",
+      jobTypes: ["extract_pdf"],
+      handler: vi.fn(async () => {}),
+      maxAttempts: 3,
+      backoffSeconds: 30,
+    });
+
+    await expect(
+      worker.runUntilStopped({
+        pollIntervalMs: 25,
+        shouldStop: () => resultCount >= 1,
+        sleep,
+        onResult: () => {
+          resultCount += 1;
+        },
+      })
+    ).resolves.toStrictEqual({ iterations: 1 });
+
+    expect(sleep).not.toHaveBeenCalled();
+  });
 });

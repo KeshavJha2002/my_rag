@@ -1,4 +1,4 @@
-import { GetObjectCommand, HeadBucketCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
+import { GetObjectCommand, HeadBucketCommand, HeadObjectCommand, ListObjectsV2Command } from "@aws-sdk/client-s3";
 import { Readable } from "node:stream";
 import { describe, expect, test, vi } from "vitest";
 import { ObjectNotFoundError } from "./types.js";
@@ -6,7 +6,10 @@ import { S3ObjectStore } from "./s3-object-store.js";
 
 function buildSender() {
   return {
-    send: vi.fn(async (_command: GetObjectCommand | HeadBucketCommand | HeadObjectCommand): Promise<unknown> => ({})),
+    send: vi.fn(
+      async (_command: GetObjectCommand | HeadBucketCommand | HeadObjectCommand | ListObjectsV2Command): Promise<unknown> =>
+        ({})
+    ),
   };
 }
 
@@ -109,5 +112,49 @@ describe("S3ObjectStore", () => {
     await store.checkHealth();
 
     expect(sender.send).toHaveBeenCalledWith(expect.any(HeadBucketCommand));
+  });
+
+  test("lists objects with pagination metadata", async () => {
+    const sender = buildSender();
+    sender.send.mockResolvedValueOnce({
+      Contents: [
+        {
+          Key: "tenant-a/handbook.pdf",
+          Size: 42,
+          ETag: "\"etag-1\"",
+          LastModified: new Date("2026-07-25T00:00:00.000Z"),
+        },
+        {
+          Size: 12,
+        },
+      ],
+      NextContinuationToken: "next-page",
+    });
+    const store = new S3ObjectStore({
+      client: sender,
+      healthCheckBucket: "documents",
+    });
+
+    await expect(
+      store.listObjects({
+        bucket: "documents",
+        prefix: "tenant-a/",
+        cursor: "cursor-1",
+        maxKeys: 100,
+      })
+    ).resolves.toStrictEqual({
+      objects: [
+        {
+          bucket: "documents",
+          key: "tenant-a/handbook.pdf",
+          contentLength: 42,
+          etag: "\"etag-1\"",
+          lastModified: new Date("2026-07-25T00:00:00.000Z"),
+        },
+      ],
+      nextCursor: "next-page",
+    });
+
+    expect(sender.send).toHaveBeenCalledWith(expect.any(ListObjectsV2Command));
   });
 });

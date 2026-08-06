@@ -223,7 +223,32 @@ Current implementation:
 
 Open question:
 
-- Add a provider-specific classifier when integrating the first real LLM SDK, because HTTP status codes such as 429 and 5xx should become retryable.
+- Decide whether provider-specific clients should use direct REST calls or official SDKs after more providers are introduced.
+
+## 2026-08-02: Grok Is The First Optional Real Generation Provider
+
+Decision: wire Grok/xAI chat completions as an optional generation provider while keeping deterministic generation as the default.
+
+Reasoning:
+
+- the RAG pipeline now has retrieval, context construction, prompt construction, output validation, and citation validation boundaries
+- adding the provider at the generation boundary demonstrates the final call chain without changing ingestion or retrieval correctness baselines
+- deterministic generation remains necessary for cheap, reproducible tests
+- direct REST keeps the first provider adapter small and exposes the underlying HTTP and structured-output contract
+
+Current implementation:
+
+- `@platform/generation` includes `GrokChatCompletionsClient`
+- the client posts chat-completion messages to `GROK_BASE_URL`
+- the request asks for strict JSON-schema output with `answer` and `citations`
+- HTTP `429` and `5xx` responses are classified as retryable
+- other non-success responses are classified as permanent provider failures
+- malformed provider responses are classified as invalid generation output
+- `apps/registry-api` selects deterministic or Grok generation from `GENERATION_PROVIDER`
+
+Open question:
+
+- Add token-by-token provider streaming after the non-streaming Grok path is manually exercised with real PDFs and a real API key.
 
 ## 2026-07-27: Query Streaming Starts With Stage-Level SSE
 

@@ -2,11 +2,13 @@ import { describe, expect, test, vi } from "vitest";
 import {
   CitationValidationError,
   DeterministicGenerationModel,
+  GrokChatCompletionsClient,
   InvalidGenerationOutputError,
   PermanentGenerationProviderError,
   ProviderGenerationModel,
   RetryableGenerationProviderError,
   classifyGenerationError,
+  type FetchLike,
   generateValidatedAnswer,
   type StructuredGenerationProviderInput,
   validateGeneratedAnswer,
@@ -295,5 +297,136 @@ describe("ProviderGenerationModel", () => {
     }
 
     expect(sleep).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("GrokChatCompletionsClient", () => {
+  const input: StructuredGenerationProviderInput = {
+    modelName: "grok-test",
+    promptVersion: "rag-answer-prompt-v1",
+    messages: [
+      {
+        role: "system",
+        content: "Return JSON.",
+      },
+      {
+        role: "user",
+        content: "Question",
+      },
+    ],
+    outputContract: {
+      format: "json",
+      requiredFields: ["answer", "citations"],
+    },
+  };
+
+  test("calls Grok chat completions with structured output schema", async () => {
+    const calls: Array<{ url: string; body: unknown; authorization: string | undefined }> = [];
+    const fetch: FetchLike = vi.fn(async (url, init) => {
+      calls.push({
+        url,
+        body: JSON.parse(init.body) as unknown,
+        authorization: init.headers.authorization,
+      });
+
+      return {
+        ok: true,
+        status: 200,
+        async json() {
+          return {
+            choices: [
+              {
+                message: {
+                  content: JSON.stringify({
+                    answer: "Provider answer",
+                    citations: [{ citationId: "C1" }],
+                  }),
+                },
+              },
+            ],
+          };
+        },
+      };
+    });
+    const client = new GrokChatCompletionsClient({
+      apiKey: "test-api-key",
+      baseUrl: "https://api.x.ai/v1/",
+      fetch,
+    });
+
+    await expect(client.generateStructured(input)).resolves.toStrictEqual({
+      answer: "Provider answer",
+      citations: [{ citationId: "C1" }],
+    });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toBe("https://api.x.ai/v1/chat/completions");
+    expect(calls[0]?.authorization).toBe("Bearer test-api-key");
+    expect(calls[0]?.body).toMatchObject({
+      model: "grok-test",
+      messages: input.messages,
+      response_format: {
+        type: "json_schema",
+        json_schema: {
+          name: "rag_answer",
+          strict: true,
+        },
+      },
+    });
+  });
+
+  test("classifies rate limits as retryable provider errors", async () => {
+    const client = new GrokChatCompletionsClient({
+      apiKey: "test-api-key",
+      baseUrl: "https://api.x.ai/v1",
+      fetch: vi.fn(async () => ({
+        ok: false,
+        status: 429,
+        async json() {
+          return {};
+        },
+      })),
+    });
+
+    await expect(client.generateStructured(input)).rejects.toThrow(RetryableGenerationProviderError);
+  });
+
+  test("classifies bad requests as permanent provider errors", async () => {
+    const client = new GrokChatCompletionsClient({
+      apiKey: "test-api-key",
+      baseUrl: "https://api.x.ai/v1",
+      fetch: vi.fn(async () => ({
+        ok: false,
+        status: 400,
+        async json() {
+          return {};
+        },
+      })),
+    });
+
+    await expect(client.generateStructured(input)).rejects.toThrow(PermanentGenerationProviderError);
+  });
+
+  test("classifies malformed structured content as invalid output", async () => {
+    const client = new GrokChatCompletionsClient({
+      apiKey: "test-api-key",
+      baseUrl: "https://api.x.ai/v1",
+      fetch: vi.fn(async () => ({
+        ok: true,
+        status: 200,
+        async json() {
+          return {
+            choices: [
+              {
+                message: {
+                  content: "not-json",
+                },
+              },
+            ],
+          };
+        },
+      })),
+    });
+
+    await expect(client.generateStructured(input)).rejects.toThrow(InvalidGenerationOutputError);
   });
 });

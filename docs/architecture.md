@@ -18,7 +18,7 @@ The registry API does not run migrations during startup. This keeps request serv
 - `@platform/context`: constructs token-budgeted context from retrieved chunks.
 - `@platform/prompt`: builds prompt messages and citation instructions from query/context.
 - `@platform/embeddings`: defines embedding model interfaces and deterministic local embeddings.
-- `@platform/generation`: defines structured generation and citation validation.
+- `@platform/generation`: defines structured generation, Grok provider transport, retry classification, and citation validation.
 - `@platform/retrieval`: performs exact metadata-filtered vector search.
 - `@platform/retries`: provides generic retry and backoff primitives.
 - `@platform/streaming`: encodes server-sent events.
@@ -342,7 +342,7 @@ Simpler implementation that fails: selecting top-k vectors globally and filterin
 
 Abstraction provided:
 
-- `exactVectorSearch` accepts a query vector, tenant scope, embedding model, limit, and optional classifications
+- `exactVectorSearch` accepts a query vector, tenant scope, embedding model, limit, optional classifications, optional ACL subjects, and optional document-version scope
 - PostgreSQL computes cosine distance with pgvector's `<=>` operator
 - candidate filtering and ranking happen in one parameterized SQL query
 
@@ -350,6 +350,7 @@ Invariants:
 
 - tenant filtering is in the SQL `WHERE` clause
 - classification filtering is in the SQL `WHERE` clause
+- optional document-version filtering is in the SQL `WHERE` clause
 - only `indexed` document versions are retrievable
 - embedding model must match the query vector's model
 - `LIMIT` is applied after authorized candidate filtering and distance ordering
@@ -361,6 +362,7 @@ Failure modes:
 - invalid vector dimensions fail at pgvector cast/query time
 - exact scan will become slow as embedding volume grows
 - classification filters that are too narrow can return no rows
+- document-version filters that point to unindexed or unauthorized versions return no rows
 
 Security implications:
 
@@ -528,6 +530,7 @@ Abstraction provided:
 - `GeneratedAnswerSchema` validates structured output shape
 - `validateGeneratedAnswer` checks cited context IDs against the selected context blocks
 - `DeterministicGenerationModel` provides a local no-network baseline
+- `ProviderGenerationModel` lets a provider client satisfy the same answer contract
 
 Invariants:
 
@@ -535,23 +538,26 @@ Invariants:
 - generated answers must be non-empty strings
 - generated citations must reference existing context block citation IDs
 - citation validation runs before the API returns an answer
-- current generation is deterministic and not an LLM call
+- deterministic generation remains the default local baseline
+- provider generation is enabled explicitly by runtime configuration
 
 Failure modes:
 
 - malformed generation output fails validation
 - unknown citation IDs return an invalid model output error at the API boundary
 - empty context produces a deterministic fallback answer with no citations
+- provider transport, provider rate limits, and malformed provider JSON are handled before citation validation
 
 Security implications:
 
 - cited IDs prove only that the model referenced selected context, not that the caller is authorized
 - generation input contains sensitive context text
-- future model provider calls need secret handling, retry classification, and output validation
+- provider API keys must stay in runtime configuration and be redacted from logs
+- provider output is untrusted even when strict structured output is requested
 
 ## Generation Provider Boundary
 
-Problem before this component: a future real LLM call needs to fit the existing `GenerationModel` interface without spreading provider SDK request shapes through the query route.
+Problem before this component: a real LLM call needs to fit the existing `GenerationModel` interface without spreading provider SDK request shapes through the query route.
 
 Simpler implementation that fails: calling a provider SDK directly from the route couples HTTP coordination to model transport, makes tests depend on network behavior, and gives no consistent place to classify provider failures.
 
@@ -561,19 +567,22 @@ Abstraction provided:
 - `StructuredGenerationProviderClient` is injected into that model
 - provider input receives model name, prompt version, messages, and output contract
 - generation failures can be classified as retryable, invalid output, or permanent
+- `GrokChatCompletionsClient` translates the generic prompt to the xAI chat-completions REST API
 
 Invariants:
 
-- provider adapters are non-default
+- provider adapters are explicitly selected through runtime configuration
 - the deterministic model remains the local test baseline
 - provider output still passes through structured answer and citation validation
 - provider SDK details stay outside the query route
+- Grok responses must contain JSON content matching the answer/citation schema
 
 Failure modes:
 
-- retryable provider failures can later be retried by a caller
+- HTTP `429` and `5xx` responses from Grok are retryable provider failures
+- other non-success Grok responses are permanent provider failures
 - malformed provider output becomes invalid output during validation
-- unexpected provider client failures are currently treated as permanent until a provider-specific classifier exists
+- unexpected provider client failures are treated as permanent unless classified by the provider adapter
 
 Security implications:
 

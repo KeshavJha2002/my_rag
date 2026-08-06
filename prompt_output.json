@@ -1,0 +1,182 @@
+
+> @platform/ingestion-worker@1.0.0 query:rag
+> npm run build && node dist/query-rag.js Explain types of volumes in docker
+
+
+> @platform/ingestion-worker@1.0.0 build
+> tsc -p tsconfig.build.json
+
+{
+  "status": "ok",
+  "input": {
+    "queryText": "Explain types of volumes in docker",
+    "limit": 5,
+    "contextMaxTokens": 1200
+  },
+  "metrics": {
+    "retrievedChunkCount": 5,
+    "retrievalScores": {
+      "min": 0.4937946198499932,
+      "max": 0.6720039326764395,
+      "avg": 0.59
+    },
+    "queryVectorNorm": 1.242593,
+    "embeddingDimensions": 8,
+    "contextBudgetTokens": 1200,
+    "contextUsedTokens": 893,
+    "contextBlockCount": 5,
+    "contextOmittedCandidateCount": 0
+  },
+  "queryEmbedding": {
+    "modelName": "deterministic-hash-embedding:8",
+    "dimensions": 8,
+    "vector": [
+      -0.266667,
+      0.231373,
+      -0.239216,
+      -0.647059,
+      -0.639216,
+      -0.509804,
+      0.470588,
+      0.231373
+    ]
+  },
+  "retrievedChunks": [
+    {
+      "documentId": "4adf85fa-3b48-488b-939c-5799e27e3a8f",
+      "documentVersionId": "e700edad-21dd-4842-990e-d4baff9fce7b",
+      "chunkId": "e93940bd-8b8d-4896-a910-fe254cde070d",
+      "chunkIndex": 24,
+      "pageRange": [
+        28,
+        29
+      ],
+      "score": 0.6720039326764395,
+      "meaning": "This chunk is selected because its stored vector is closest to the query vector under pgvector cosine distance.",
+      "preview": "kely cause: COPY . . RUN install-dependencies Diagnosis: inspect Dockerfile ordering, run with --progress=plain , identify the first cache miss, move dependency manifests before source copying. Scenario 2 — Image remains large after cleanup..."
+    },
+    {
+      "documentId": "4adf85fa-3b48-488b-939c-5799e27e3a8f",
+      "documentVersionId": "e700edad-21dd-4842-990e-d4baff9fce7b",
+      "chunkId": "a3b1ccff-e92b-4e39-b37a-34c794db2ada",
+      "chunkIndex": 26,
+      "pageRange": [
+        30,
+        31
+      ],
+      "score": 0.639768299022906,
+      "meaning": "This chunk is selected because its stored vector is closest to the query vector under pgvector cosine distance.",
+      "preview": "aping Retest signal behavior and zombie definition Shell versus exec Partial Initially mixed execution form with command overriding Draw process trees Build context Partial Initially answered using host binary portability Distinguish input ..."
+    },
+    {
+      "documentId": "505a0fe3-ac1f-48f5-a691-cb77ea73b265",
+      "documentVersionId": "f1917866-a62d-4a4e-9d79-017e1220fa14",
+      "chunkId": "d42e5fd6-5dc6-47db-958b-7117bc29bb16",
+      "chunkIndex": 11,
+      "pageRange": [
+        14,
+        16
+      ],
+      "score": 0.6070084906254074,
+      "meaning": "This chunk is selected because its stored vector is closest to the query vector under pgvector cosine distance.",
+      "preview": "ort graceful shutdown? Expected coverage: in-flight requests, Kafka consumption and offset correctness, connection cleanup, state flushing, lock release, avoiding partial work. Question 4 What is the difference between SIGTERM and SIGKILL ?..."
+    },
+    {
+      "documentId": "505a0fe3-ac1f-48f5-a691-cb77ea73b265",
+      "documentVersionId": "f1917866-a62d-4a4e-9d79-017e1220fa14",
+      "chunkId": "4f3337b4-85f4-4ecc-a53d-d6dc1be3c117",
+      "chunkIndex": 13,
+      "pageRange": [
+        17,
+        18
+      ],
+      "score": 0.5589649927186893,
+      "meaning": "This chunk is selected because its stored vector is closest to the query vector under pgvector cosine distance.",
+      "preview": "termination. Question 14 Hard CPU quota versus CPU shares? Expected: quota: enforced maximum, shares: relative allocation only during contention. Question 15 Why can CPU throttling occur when average CPU is below 100%? Expected: Short burst..."
+    },
+    {
+      "documentId": "505a0fe3-ac1f-48f5-a691-cb77ea73b265",
+      "documentVersionId": "f1917866-a62d-4a4e-9d79-017e1220fa14",
+      "chunkId": "e0f9d158-e3fd-4614-b65a-db8e18aa4f16",
+      "chunkIndex": 4,
+      "pageRange": [
+        6,
+        8
+      ],
+      "score": 0.4937946198499932,
+      "meaning": "This chunk is selected because its stored vector is closest to the query vector under pgvector cosine distance.",
+      "preview": "mpose definitions than host-specific paths, data still remains local to a Docker host unless backed up or migrated. Bind mount A bind mount maps a specific host path into the container. Example: Host: /srv/postgres-data Container: /var/lib/..."
+    }
+  ],
+  "context": {
+    "usedTokens": 893,
+    "tokenBudget": 1200,
+    "blocks": [
+      {
+        "citationId": "C1",
+        "documentId": "4adf85fa-3b48-488b-939c-5799e27e3a8f",
+        "documentVersionId": "e700edad-21dd-4842-990e-d4baff9fce7b",
+        "chunkId": "e93940bd-8b8d-4896-a910-fe254cde070d",
+        "chunkIndex": 24,
+        "pageRange": [
+          28,
+          29
+        ],
+        "estimatedTokens": 200,
+        "preview": "kely cause: COPY . . RUN install-dependencies Diagnosis: inspect Dockerfile ordering, run with --progress=plain , identify the first cache miss, move dependency manifests before source copying. Scenario 2 — Image remains large after cleanup..."
+      },
+      {
+        "citationId": "C2",
+        "documentId": "4adf85fa-3b48-488b-939c-5799e27e3a8f",
+        "documentVersionId": "e700edad-21dd-4842-990e-d4baff9fce7b",
+        "chunkId": "a3b1ccff-e92b-4e39-b37a-34c794db2ada",
+        "chunkIndex": 26,
+        "pageRange": [
+          30,
+          31
+        ],
+        "estimatedTokens": 164,
+        "preview": "aping Retest signal behavior and zombie definition Shell versus exec Partial Initially mixed execution form with command overriding Draw process trees Build context Partial Initially answered using host binary portability Distinguish input ..."
+      },
+      {
+        "citationId": "C3",
+        "documentId": "505a0fe3-ac1f-48f5-a691-cb77ea73b265",
+        "documentVersionId": "f1917866-a62d-4a4e-9d79-017e1220fa14",
+        "chunkId": "d42e5fd6-5dc6-47db-958b-7117bc29bb16",
+        "chunkIndex": 11,
+        "pageRange": [
+          14,
+          16
+        ],
+        "estimatedTokens": 177,
+        "preview": "ort graceful shutdown? Expected coverage: in-flight requests, Kafka consumption and offset correctness, connection cleanup, state flushing, lock release, avoiding partial work. Question 4 What is the difference between SIGTERM and SIGKILL ?..."
+      },
+      {
+        "citationId": "C4",
+        "documentId": "505a0fe3-ac1f-48f5-a691-cb77ea73b265",
+        "documentVersionId": "f1917866-a62d-4a4e-9d79-017e1220fa14",
+        "chunkId": "4f3337b4-85f4-4ecc-a53d-d6dc1be3c117",
+        "chunkIndex": 13,
+        "pageRange": [
+          17,
+          18
+        ],
+        "estimatedTokens": 173,
+        "preview": "termination. Question 14 Hard CPU quota versus CPU shares? Expected: quota: enforced maximum, shares: relative allocation only during contention. Question 15 Why can CPU throttling occur when average CPU is below 100%? Expected: Short burst..."
+      },
+      {
+        "citationId": "C5",
+        "documentId": "505a0fe3-ac1f-48f5-a691-cb77ea73b265",
+        "documentVersionId": "f1917866-a62d-4a4e-9d79-017e1220fa14",
+        "chunkId": "e0f9d158-e3fd-4614-b65a-db8e18aa4f16",
+        "chunkIndex": 4,
+        "pageRange": [
+          6,
+          8
+        ],
+        "estimatedTokens": 179,
+        "preview": "mpose definitions than host-specific paths, data still remains local to a Docker host unless backed up or migrated. Bind mount A bind mount maps a specific host path into the container. Example: Host: /srv/postgres-data Container: /var/lib/..."
+      }
+    ]
+  }
+}

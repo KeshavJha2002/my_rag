@@ -77,6 +77,53 @@ describe("exactVectorSearch", () => {
     expect(database.calls[0]?.text).not.toContain("document_acl_entries");
   });
 
+  test("can scope exact retrieval to specific document versions", async () => {
+    const database = new FakeDatabase();
+
+    await exactVectorSearch(database, {
+      tenantId: "tenant-id",
+      queryVector: [0.1],
+      embeddingModel: "embedding-model",
+      limit: 1,
+      documentVersionIds: ["22222222-2222-4222-8222-222222222222"],
+    });
+
+    expect(database.calls[0]?.text).toContain("document_versions.id = ANY($6::uuid[])");
+    expect(database.calls[0]?.values).toStrictEqual([
+      "tenant-id",
+      "[0.1]",
+      "embedding-model",
+      1,
+      ["public", "internal", "confidential", "restricted"],
+      ["22222222-2222-4222-8222-222222222222"],
+    ]);
+  });
+
+  test("places document-version scope after ACL parameters when both are present", async () => {
+    const database = new FakeDatabase();
+
+    await exactVectorSearch(database, {
+      tenantId: "tenant-id",
+      queryVector: [0.1],
+      embeddingModel: "embedding-model",
+      limit: 1,
+      authorizationSubjectIds: ["11111111-1111-4111-8111-111111111111"],
+      documentVersionIds: ["22222222-2222-4222-8222-222222222222"],
+    });
+
+    expect(database.calls[0]?.text).toContain("document_acl_entries.subject_id = ANY($6::uuid[])");
+    expect(database.calls[0]?.text).toContain("document_versions.id = ANY($7::uuid[])");
+    expect(database.calls[0]?.values).toStrictEqual([
+      "tenant-id",
+      "[0.1]",
+      "embedding-model",
+      1,
+      ["public", "internal", "confidential", "restricted"],
+      ["11111111-1111-4111-8111-111111111111"],
+      ["22222222-2222-4222-8222-222222222222"],
+    ]);
+  });
+
   test("rejects empty query vectors", async () => {
     await expect(
       exactVectorSearch(new FakeDatabase(), {

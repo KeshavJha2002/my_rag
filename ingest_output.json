@@ -1,0 +1,50 @@
+
+> @platform/ingestion-worker@1.0.0 ingest:pdf
+> npm run build && node dist/ingest-pdf.js /mnt/c/Users/jhak7/Desktop/Projects/dev/enterprise_rag_platform/DockerInternals2.pdf
+
+
+> @platform/ingestion-worker@1.0.0 build
+> tsc -p tsconfig.build.json
+
+{
+  "status": "ok",
+  "document": {
+    "documentId": "505a0fe3-ac1f-48f5-a691-cb77ea73b265",
+    "documentVersionId": "f1917866-a62d-4a4e-9d79-017e1220fa14",
+    "logicalName": "ingest-DockerInternals2-1785826343058",
+    "bucket": "documents",
+    "objectKey": "ingest/ingest-DockerInternals2-1785826343058.pdf"
+  },
+  "workerResults": {
+    "extractResult": {
+      "status": "completed",
+      "jobId": "8b62ca69-86e9-46f8-8612-1f97c1698b5c"
+    },
+    "chunkResult": {
+      "status": "completed",
+      "jobId": "17f563ff-feec-4760-a19d-6c0f2c80c078"
+    },
+    "embeddingResult": {
+      "status": "completed",
+      "jobId": "4f7b6888-5ab9-4d03-badc-aeca8194be8c"
+    }
+  },
+  "metrics": {
+    "pdfBytes": 136839,
+    "pageCount": 20,
+    "extractedCharacters": 16957,
+    "chunkCount": 17,
+    "chunkCharacters": {
+      "min": 995,
+      "max": 1200,
+      "avg": 1187.41
+    },
+    "chunkEstimatedTokens": {
+      "min": 142,
+      "max": 188,
+      "avg": 171.76
+    },
+    "embeddingCount": 17,
+    "embeddingDimensions": 8
+  }
+}

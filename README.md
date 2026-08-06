@@ -1,8 +1,8 @@
 # Pre-LLM RAG Platform
 
-This repository is a TypeScript/npm-workspaces monorepo for building the pre-LLM layers of an enterprise document intelligence and RAG platform from first principles.
+This repository is a TypeScript/npm-workspaces monorepo for building an enterprise document intelligence and RAG platform from first principles.
 
-The goal is not to call a real LLM yet. The goal is to simulate and test the layers that exist before generation:
+The local default still uses deterministic models so ingestion, retrieval, prompting, and citation validation are cheap and reproducible. A Grok/xAI chat-completions adapter is also wired behind the same generation interface for real structured LLM answers when `GENERATION_PROVIDER=grok` is configured.
 
 - object storage as source of truth
 - document registration
@@ -15,6 +15,8 @@ The goal is not to call a real LLM yet. The goal is to simulate and test the lay
 - hybrid result merging
 - deterministic reranking
 - token-budgeted context construction
+- prompt construction
+- deterministic or Grok-backed structured generation
 - citation and evaluation primitives
 - reconciliation comparison logic
 
@@ -44,6 +46,8 @@ flowchart LR
   keyword --> hybrid
   hybrid --> rerank[deterministic rerank]
   rerank --> context[token-budgeted context]
+  context --> prompt[prompt construction]
+  prompt --> generation[deterministic or Grok generation]
 ```
 
 ## Runtime Processes
@@ -79,7 +83,7 @@ The application talks to SeaweedFS only through the S3-compatible adapter.
 - `@platform/reranking`: deterministic reranking boundary.
 - `@platform/context`: token-budgeted context construction with injectable tokenizer.
 - `@platform/prompt`: prompt-shaped simulation artifact construction.
-- `@platform/generation`: deterministic structured answer and citation validation boundary.
+- `@platform/generation`: deterministic structured answers, Grok chat-completions adapter, retry classification, and citation validation boundary.
 - `@platform/evaluation`: citation precision, context recall, and exact answer match.
 - `@platform/reconciliation`: object-store vs registry comparison primitives.
 - `@platform/retries`: retry/backoff primitives.
@@ -103,7 +107,7 @@ Original PDFs in object storage are the source of truth. Parsed pages, chunks, e
 
 ## Query Simulation
 
-`POST /v1/query` currently simulates the pre-LLM RAG path:
+`POST /v1/query` runs the current RAG query path:
 
 1. Authenticate with development API key.
 2. Derive tenant and actor from auth context.
@@ -114,7 +118,7 @@ Original PDFs in object storage are the source of truth. Parsed pages, chunks, e
 7. Optionally rerank results.
 8. Construct token-budgeted context.
 9. Build a prompt-shaped artifact.
-10. Return a deterministic structured answer with validated citations.
+10. Return a structured answer with validated citations. The default answer is deterministic; with `GENERATION_PROVIDER=grok`, the answer comes from Grok/xAI through the provider boundary.
 
 Retrieval filters are applied in SQL before ranking and limiting. This matters: post-filtering top-k results can leak cross-tenant or unauthorized candidates and can also drop better authorized candidates.
 
@@ -144,6 +148,34 @@ curl -N http://localhost:3000/v1/query/stream \
 ```
 
 This is not token-by-token model streaming.
+
+## Optional Grok Generation
+
+The registry API defaults to deterministic local generation:
+
+```bash
+GENERATION_PROVIDER=deterministic npm run dev:registry
+```
+
+To call Grok/xAI for the final answer, configure the provider at process startup:
+
+```bash
+GENERATION_PROVIDER=grok \
+GROK_API_KEY="$XAI_API_KEY" \
+GROK_MODEL=grok-4.5 \
+npm run dev:registry
+```
+
+The Grok adapter calls the xAI chat-completions REST API at `GROK_BASE_URL`, which defaults to `https://api.x.ai/v1`. It requests strict JSON-schema output with:
+
+```json
+{
+  "answer": "string",
+  "citations": [{ "citationId": "ctx-1" }]
+}
+```
+
+The provider output is still treated as untrusted. The API validates the JSON shape and rejects citations that do not reference one of the selected context blocks.
 
 ## Local Setup
 
@@ -211,34 +243,121 @@ Database playground:
 npm run db:exercise
 ```
 
-## PDF Inspection Benchmark
+## PDF Ingestion And Query Inspection
 
-To inspect your own PDF and save the result:
+Ingestion and query are separate workflows. This mirrors the real platform boundary:
+
+- ingestion mutates object storage and PostgreSQL derived state
+- query reads already-indexed chunks and constructs retrieval/context output
+- repeated queries do not create duplicate documents
+
+Start Docker services and apply migrations first:
 
 ```bash
-npm run inspect:pdf --workspace=@platform/ingestion-worker -- \
-  "$(pwd)/DockerInternals.pdf" \
-  "Explain docker shim" >> prompt_output.json
+docker-compose up -d
+npm run db:migrate
 ```
 
-If PostgreSQL is running on the alternate local port used in the benchmark setup, include `DATABASE_URL`:
+Ingest one PDF:
+
+```bash
+npm run ingest:pdf --workspace=@platform/ingestion-worker -- \
+  "$(pwd)/DockerInternals.pdf" > ingest_output.json
+```
+
+`ingest_output.json` contains the IDs and ingestion metrics:
+
+```json
+{
+  "status": "ok",
+  "document": {
+    "documentId": "...",
+    "documentVersionId": "...",
+    "bucket": "documents",
+    "objectKey": "ingest/ingest-DockerInternals-....pdf"
+  },
+  "metrics": {
+    "pageCount": 32,
+    "chunkCount": 29,
+    "embeddingCount": 29,
+    "embeddingDimensions": 8
+  }
+}
+```
+
+Use `document.documentVersionId` to query only this ingested PDF:
+
+```bash
+npm run query:rag --workspace=@platform/ingestion-worker -- \
+  "Explain docker shim" \
+  --document-version-id "<documentVersionId from ingest_output.json>" > prompt_output.json
+```
+
+`prompt_output.json` contains:
+
+- query embedding vector and vector norm
+- retrieved chunks with chunk IDs, chunk indexes, page ranges, scores, and previews
+- context blocks with citation IDs and token estimates
+- retrieval/context metrics
+
+Query the whole authorized local corpus by omitting the document-version filter:
+
+```bash
+npm run query:rag --workspace=@platform/ingestion-worker -- \
+  "Explain docker shim" > prompt_output.json
+```
+
+If PostgreSQL is running on a non-default local port, include `DATABASE_URL` on either command.
+
+Ingest:
 
 ```bash
 DATABASE_URL=postgres://rag_user:local_password@localhost:55432/rag_platform \
-npm run inspect:pdf --workspace=@platform/ingestion-worker -- \
-  "$(pwd)/DockerInternals.pdf" \
-  "Explain docker shim" >> prompt_output.json
+npm run ingest:pdf --workspace=@platform/ingestion-worker -- \
+  "$(pwd)/DockerInternals.pdf" > ingest_output.json
 ```
 
-`>> prompt_output.json` appends the inspection JSON to the file. Use `> prompt_output.json` if you want to overwrite it instead.
-
-The command below was run against a real local PDF:
+Query:
 
 ```bash
 DATABASE_URL=postgres://rag_user:local_password@localhost:55432/rag_platform \
-npm run inspect:pdf --workspace=@platform/ingestion-worker -- \
-"/mnt/c/users/jhak7/desktop/projects/dev/enterprise_rag_platform/Day 1 — Docker Internals.pdf" \
-"Docker internals containers namespaces cgroups images"
+npm run query:rag --workspace=@platform/ingestion-worker -- \
+  "Explain docker shim" \
+  --document-version-id "<documentVersionId>" > prompt_output.json
+```
+
+Use `>` to overwrite result files. Avoid `>>` unless you intentionally want to append multiple JSON outputs into one file.
+
+The older `inspect:pdf` command is still available as a single-command smoke test, but it ingests and queries in one run. It is not the recommended way to inspect a stable corpus because repeated runs create multiple indexed copies unless cleanup is enabled.
+
+Cleanup options:
+
+```bash
+docker-compose down -v
+```
+
+`down -v` deletes the local PostgreSQL and SeaweedFS volumes.
+
+For targeted cleanup of local DockerInternals test documents:
+
+```bash
+psql postgres://rag_user:local_password@localhost:5432/rag_platform \
+  -c "DELETE FROM documents WHERE logical_name LIKE 'ingest-DockerInternals-%' OR logical_name LIKE 'inspect-DockerInternals-%';"
+```
+
+The benchmark below used separate ingestion and query commands against a real local PDF:
+
+```bash
+DATABASE_URL=postgres://rag_user:local_password@localhost:55432/rag_platform \
+npm run ingest:pdf --workspace=@platform/ingestion-worker -- \
+"/mnt/c/users/jhak7/desktop/projects/dev/enterprise_rag_platform/DockerInternals.pdf" \
+> ingest_output.json
+
+DATABASE_URL=postgres://rag_user:local_password@localhost:55432/rag_platform \
+npm run query:rag --workspace=@platform/ingestion-worker -- \
+"Docker internals containers namespaces cgroups images" \
+--document-version-id "<documentVersionId from ingest_output.json>" \
+> prompt_output.json
 ```
 
 This uses deterministic simulated embeddings, so retrieval scores measure pipeline mechanics rather than real semantic quality.
@@ -273,15 +392,6 @@ Top retrieved chunk indexes for the benchmark query:
 | 4 | 0 | 1-2 | 0.4660 | Container definition, namespaces, cgroups, Docker components |
 | 5 | 16 | 18-19 | 0.4356 | BuildKit mounts, cache mounts, secrets, diagnostics |
 
-The ingested object from this benchmark was kept for API queries:
-
-```txt
-bucket: documents
-objectKey: inspect/inspect-Day-1-Docker-Internals-1785257581336.pdf
-documentId: f539bae1-9a3b-47ad-b449-d42763b379b5
-documentVersionId: dae8a518-cea2-487b-9fc8-ac5cf3a9b475
-```
-
 ## Important Environment Variables
 
 Defaults are local-development values validated by `@platform/config`.
@@ -299,6 +409,13 @@ Defaults are local-development values validated by `@platform/config`.
 - `INGESTION_POLL_INTERVAL_MS`
 - `READINESS_TIMEOUT_MS`
 - `SHUTDOWN_TIMEOUT_MS`
+- `GENERATION_PROVIDER`: `deterministic` or `grok`
+- `GROK_API_KEY`
+- `GROK_BASE_URL`
+- `GROK_MODEL`
+- `GROK_RETRY_MAX_ATTEMPTS`
+- `GROK_RETRY_BASE_DELAY_MS`
+- `GROK_RETRY_MAX_DELAY_MS`
 
 Do not commit `.env`.
 
@@ -319,4 +436,5 @@ npm run build --workspaces
 - Embeddings are deterministic simulated vectors, not semantic model embeddings.
 - Reranking is deterministic query-term coverage, not a cross-encoder.
 - Reconciliation comparison exists, but the full reconciliation worker mutation loop is still the next implementation step.
-- Prompt/generation packages exist only to validate context/citation contracts; this project is currently focused on the pre-LLM RAG layer.
+- Grok generation is optional and non-streaming; token-by-token provider streaming is not implemented yet.
+- Prompt and generation packages validate context/citation contracts before and after the optional provider call.

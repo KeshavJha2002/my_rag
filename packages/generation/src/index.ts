@@ -135,6 +135,25 @@ export type StructuredGenerationProviderClient = {
   generateStructured(input: StructuredGenerationProviderInput): Promise<unknown>;
 };
 
+export type FetchLike = (
+  url: string,
+  init: {
+    method: "POST";
+    headers: Record<string, string>;
+    body: string;
+  }
+) => Promise<{
+  ok: boolean;
+  status: number;
+  json(): Promise<unknown>;
+}>;
+
+export type GrokChatCompletionsClientOptions = {
+  apiKey: string;
+  baseUrl: string;
+  fetch?: FetchLike;
+};
+
 export type GenerationRetryPolicy = {
   maxAttempts: number;
   baseDelayMs: number;
@@ -208,6 +227,121 @@ export class ProviderGenerationModel implements GenerationModel {
       }
 
       throw new PermanentGenerationProviderError("Generation provider call failed", {
+        cause: error,
+      });
+    }
+  }
+}
+
+const GrokChatCompletionResponseSchema = z.object({
+  choices: z.array(
+    z.object({
+      message: z.object({
+        content: z.string(),
+      }),
+    })
+  ),
+});
+
+function normalizeBaseUrl(baseUrl: string): string {
+  return baseUrl.replace(/\/+$/, "");
+}
+
+function classifyHttpStatus(status: number): GenerationError {
+  if (status === 429 || status >= 500) {
+    return new RetryableGenerationProviderError(`Grok provider returned retryable HTTP status ${status}`);
+  }
+
+  return new PermanentGenerationProviderError(`Grok provider returned permanent HTTP status ${status}`);
+}
+
+export class GrokChatCompletionsClient implements StructuredGenerationProviderClient {
+  readonly providerName = "grok";
+  private readonly apiKey: string;
+  private readonly baseUrl: string;
+  private readonly fetch: FetchLike;
+
+  constructor(options: GrokChatCompletionsClientOptions) {
+    if (options.apiKey.trim().length === 0) {
+      throw new Error("Grok API key must not be empty");
+    }
+
+    if (options.baseUrl.trim().length === 0) {
+      throw new Error("Grok base URL must not be empty");
+    }
+
+    this.apiKey = options.apiKey;
+    this.baseUrl = normalizeBaseUrl(options.baseUrl);
+    this.fetch = options.fetch ?? fetch;
+  }
+
+  async generateStructured(input: StructuredGenerationProviderInput): Promise<unknown> {
+    const response = await this.fetch(`${this.baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${this.apiKey}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        model: input.modelName,
+        messages: input.messages,
+        response_format: {
+          type: "json_schema",
+          json_schema: {
+            name: "rag_answer",
+            strict: true,
+            schema: {
+              type: "object",
+              additionalProperties: false,
+              properties: {
+                answer: {
+                  type: "string",
+                  minLength: 1,
+                },
+                citations: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    additionalProperties: false,
+                    properties: {
+                      citationId: {
+                        type: "string",
+                        minLength: 1,
+                      },
+                    },
+                    required: ["citationId"],
+                  },
+                },
+              },
+              required: ["answer", "citations"],
+            },
+          },
+        },
+      }),
+    });
+
+    if (!response.ok) {
+      throw classifyHttpStatus(response.status);
+    }
+
+    const parsedResponse = GrokChatCompletionResponseSchema.safeParse(await response.json());
+
+    if (!parsedResponse.success) {
+      throw new InvalidGenerationOutputError("Grok provider response did not match chat completion shape", {
+        cause: parsedResponse.error,
+      });
+    }
+
+    const content = parsedResponse.data.choices[0]?.message.content;
+
+    if (content === undefined) {
+      throw new InvalidGenerationOutputError("Grok provider returned no completion choices");
+    }
+
+    try {
+      return JSON.parse(content) as unknown;
+    } catch (error) {
+      throw new InvalidGenerationOutputError("Grok provider returned non-JSON structured content", {
         cause: error,
       });
     }

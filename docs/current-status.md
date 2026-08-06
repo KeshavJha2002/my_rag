@@ -1,6 +1,6 @@
 # Current Status
 
-Last updated: 2026-07-28
+Last updated: 2026-08-02
 
 ## Implemented
 
@@ -50,18 +50,21 @@ Last updated: 2026-07-28
 - `@platform/embeddings` includes a non-default provider adapter boundary with output validation, retryable/permanent failure classification, and optional retry policy.
 - Migration `007_embedding_records.sql` stores vectors in PostgreSQL using pgvector.
 - `@platform/ingestion-worker` includes an `embed_chunks` handler that reads `chunks`, generates embeddings outside a transaction, replaces prior embedding rows for the model, and advances the document version to `indexed`.
+- `@platform/ingestion-worker` includes `ingest:pdf`, a local command that uploads one PDF, registers metadata, runs extraction/chunking/embedding, and prints ingestion metrics without querying.
 - `@platform/retrieval` implements exact pgvector cosine search over embedded chunks.
-- Exact retrieval applies tenant, classification, model, and indexed-version filters inside SQL before ranking and limiting candidates.
+- Exact retrieval applies tenant, classification, model, indexed-version, optional document-version, and ACL filters inside SQL before ranking and limiting candidates.
+- `@platform/ingestion-worker` includes `query:rag`, a local read-only query inspection command that can search the authorized corpus or one specified `documentVersionId`.
 - `@platform/context` constructs token-budgeted context blocks from retrieved chunks while preserving citation metadata.
 - `@platform/context` exposes an injectable `Tokenizer` boundary and keeps `WhitespaceTokenizer` as the deterministic default.
 - `@platform/prompt` converts query text and constructed context into explicit prompt messages, context blocks, required citation IDs, and an output contract.
 - `@platform/hybrid` implements deterministic keyword tokenization, keyword candidate scoring, and vector/keyword result merging.
 - `@platform/reranking` implements a reranker interface and deterministic local reranker that preserves citation metadata.
 - `@platform/evaluation` implements deterministic citation precision, context recall, and exact-answer-match primitives.
-- `@platform/generation` defines a generation model interface, validates structured answer output, rejects citations that do not exist in the constructed context, and includes a non-default provider adapter boundary with classified provider failures and optional retry policy.
+- `@platform/generation` defines a generation model interface, validates structured answer output, rejects citations that do not exist in the constructed context, and includes a Grok/xAI chat-completions adapter with classified provider failures and optional retry policy.
 - `@platform/retries` implements standalone retry primitives with exponential backoff, optional jitter, injected sleep, permanent failure handling, and exhausted-attempt handling.
 - `@platform/streaming` encodes JSON server-sent events for streaming HTTP responses.
-- `POST /v1/query` authenticates callers, embeds query text with the configured embedding model, runs ACL-filtered vector or hybrid retrieval, optionally reranks candidates, constructs budgeted context, builds a prompt-shaped simulation artifact, and returns a validated deterministic answer with citations.
+- `POST /v1/query` authenticates callers, embeds query text with the configured embedding model, runs ACL-filtered vector or hybrid retrieval, optionally reranks candidates, constructs budgeted context, builds a prompt-shaped artifact, and returns a validated structured answer with citations.
+- The registry API composition root can use deterministic local generation or Grok generation via `GENERATION_PROVIDER`.
 - `POST /v1/query/stream` exposes the same deterministic query flow as server-sent events for retrieval completion, context construction, prompt construction, and final answer completion.
 - A local end-to-end ingestion pipeline check validates PDF extraction, chunking, embedding persistence, and exact retrieval against PostgreSQL and SeaweedFS.
 - The registry API composition root wires the S3 adapter into document registration.
@@ -80,7 +83,7 @@ Last updated: 2026-07-28
 - Production authentication provider integration.
 - Full production authorization policy. Current baseline supports document ACL rows and subject filtering during retrieval, but not roles, groups, or policy administration.
 - Full reconciliation worker that mutates metadata and creates jobs from reconciliation decisions.
-- Token-level provider streaming is out of scope for the pre-LLM simulator.
+- Token-level provider streaming is not implemented yet.
 
 ## Upcoming Reconciliation Phase
 

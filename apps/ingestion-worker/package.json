@@ -30,6 +30,8 @@
     "run:once": "npm run build && node dist/run-once.js",
     "run:worker": "npm run build && node dist/run.js",
     "check:pipeline": "node dist/pipeline-check.js",
+    "ingest:pdf": "npm run build && node dist/ingest-pdf.js",
+    "query:rag": "npm run build && node dist/query-rag.js",
     "inspect:pdf": "npm run build && node dist/inspect-pdf.js",
     "test": "npm run build --workspace=@platform/database && vitest --run --dir src"
   }

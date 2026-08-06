@@ -62,7 +62,24 @@ It:
 - applies tenant-scoped exact retrieval
 - constructs token-budgeted context
 - builds explicit prompt messages
-- returns a deterministic structured answer with validated citations
+- returns a structured answer with validated citations
+- uses deterministic generation by default or Grok when `GENERATION_PROVIDER=grok`
+
+## Completed Local Ingest/Query Split
+
+PDF ingestion and query inspection are separate local commands:
+
+```bash
+npm run ingest:pdf --workspace=@platform/ingestion-worker -- "/absolute/path/file.pdf"
+```
+
+```bash
+npm run query:rag --workspace=@platform/ingestion-worker -- \
+  "query text" \
+  --document-version-id "<documentVersionId>"
+```
+
+`ingest:pdf` mutates object storage and PostgreSQL. `query:rag` is read-only apart from opening a database connection and can either search the authorized corpus or a specified indexed document version.
 
 ## Smallest Next Project Step
 
@@ -107,6 +124,19 @@ Implemented boundaries:
 - invalid provider output does not retry
 - exhausted attempts remain classified as retryable provider failure
 - deterministic local models remain the default test/server baseline
+
+## Completed Grok Generation Slice
+
+The registry API can now use Grok/xAI for the final structured answer:
+
+```bash
+GENERATION_PROVIDER=grok \
+GROK_API_KEY="$XAI_API_KEY" \
+GROK_MODEL=grok-4.5 \
+npm run dev:registry
+```
+
+The implementation keeps the same prompt, output schema, retry, and citation-validation boundaries as deterministic generation. The next smallest provider step is a live smoke test against a known ingested PDF with a real API key, followed by token-level provider streaming only after the non-streaming behavior is stable.
 
 ## Completed Continuous Worker Slice
 

@@ -16,6 +16,7 @@ export type ExactVectorSearchInput = {
   limit: number;
   classifications?: readonly DocumentClassification[];
   authorizationSubjectIds?: readonly string[];
+  documentVersionIds?: readonly string[];
 };
 
 export type KeywordSearchInput = {
@@ -63,6 +64,10 @@ function assertSearchInput(input: ExactVectorSearchInput): void {
 
   if (input.authorizationSubjectIds !== undefined && input.authorizationSubjectIds.length === 0) {
     throw new Error("authorizationSubjectIds must be omitted or non-empty");
+  }
+
+  if (input.documentVersionIds !== undefined && input.documentVersionIds.length === 0) {
+    throw new Error("documentVersionIds must be omitted or non-empty");
   }
 }
 
@@ -124,6 +129,11 @@ export async function exactVectorSearch(
 
   const classifications = input.classifications ?? documentClassifications;
   const authorizationSql = optionalAuthorizationSql(input.authorizationSubjectIds, 6);
+  const documentVersionParameterIndex = input.authorizationSubjectIds === undefined ? 6 : 7;
+  const documentVersionSql =
+    input.documentVersionIds === undefined
+      ? ""
+      : `AND document_versions.id = ANY($${documentVersionParameterIndex}::uuid[])`;
   const rows = await database.query<RetrievedChunkRow>(
     `
       SELECT
@@ -144,6 +154,7 @@ export async function exactVectorSearch(
         AND document_versions.status = 'indexed'
         AND documents.classification = ANY($5::text[])
         ${authorizationSql}
+        ${documentVersionSql}
       ORDER BY embedding_records.vector <=> $2::vector ASC, chunks.chunk_index ASC
       LIMIT $4
     `,
@@ -154,6 +165,7 @@ export async function exactVectorSearch(
       input.limit,
       [...classifications],
       ...(input.authorizationSubjectIds !== undefined ? [[...input.authorizationSubjectIds]] : []),
+      ...(input.documentVersionIds !== undefined ? [[...input.documentVersionIds]] : []),
     ]
   );
 

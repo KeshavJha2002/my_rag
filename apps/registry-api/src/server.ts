@@ -2,7 +2,12 @@ import { buildApp } from "./app.js";
 import { loadConfig } from "@platform/config";
 import { Database } from "@platform/database";
 import { DeterministicEmbeddingModel } from "@platform/embeddings";
-import { DeterministicGenerationModel } from "@platform/generation";
+import {
+  DeterministicGenerationModel,
+  GrokChatCompletionsClient,
+  ProviderGenerationModel,
+  type GenerationModel,
+} from "@platform/generation";
 import { S3Client } from "@aws-sdk/client-s3";
 import { S3ObjectStore } from "@platform/object-store/s3";
 import { ApiKeyAuthenticator } from "./auth/api-key.js";
@@ -28,7 +33,25 @@ const authenticator = new ApiKeyAuthenticator(config.registryAuth);
 const embeddingModel = new DeterministicEmbeddingModel({
   dimensions: 8,
 });
-const generationModel = new DeterministicGenerationModel();
+function buildGenerationModel(): GenerationModel {
+  if (config.generation.provider === "deterministic") {
+    return new DeterministicGenerationModel();
+  }
+
+  return new ProviderGenerationModel({
+    modelName: config.generation.grok.model,
+    client: new GrokChatCompletionsClient({
+      apiKey: config.generation.grok.apiKey,
+      baseUrl: config.generation.grok.baseUrl,
+    }),
+    retryPolicy: {
+      maxAttempts: config.generation.grok.retry.maxAttempts,
+      baseDelayMs: config.generation.grok.retry.baseDelayMS,
+      maxDelayMs: config.generation.grok.retry.maxDelayMS,
+    },
+  });
+}
+const generationModel = buildGenerationModel();
 
 let shuttingDown = false;
 
